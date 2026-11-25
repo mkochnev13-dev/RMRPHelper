@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -155,9 +155,11 @@
                 <div class="item">
                     <div style="font-weight:bold; font-size:16px; color:#93c5fd;">${k.key_code}</div>
                     <div style="font-size:14px; color:#ccc; margin:4px 0;">Покупатель: <b>${k.note}</b></div>
-                    <div>${status} ${k.device_id ? '📱 Привязан' : ''}</div>
+                    <div>${status} ${k.device_id ? '📱 Привязан' : ''} <span style="font-size:12px; color:#888;">• Запросов: ${k.requests_used || 0}/${k.requests_limit || 50}</span></div>
                     <div style="margin-top:6px;">
-                        ${k.device_id ? `<button class="btn-sm btn-orange" onclick="resetDevice('${k.key_code}')">Сбросить тел.</button>` : ''}
+                        <button class="btn-sm btn-green" onclick="changeDays('${k.key_code}', 1)">+1 дн.</button>
+                        <button class="btn-sm btn-orange" onclick="changeDays('${k.key_code}', -1)">-1 дн.</button>
+                        ${k.device_id ? `<button class="btn-sm btn-orange" onclick="resetDevice('${k.key_code}')">Сбросить привязку</button>` : ''}
                         <button class="btn-sm ${k.is_banned ? 'btn-green' : 'btn-red'}" onclick="toggleBan('${k.key_code}', ${!k.is_banned})">
                             ${k.is_banned ? 'Разбанить' : 'Бан'}
                         </button>
@@ -166,6 +168,28 @@
                 </div>
             `;
         }).join("");
+    }
+
+    async function changeDays(code, deltaDays) {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/license_keys?key_code=eq.${code}&select=*`, { headers });
+        const data = await res.json();
+        const k = Array.isArray(data) ? data[0] : null;
+        if (!k) return;
+
+        if (!k.expires_at) {
+            const newDays = Math.max(1, (k.days || 0) + deltaDays);
+            await fetch(`${SUPABASE_URL}/rest/v1/license_keys?key_code=eq.${code}`, {
+                method: "PATCH", headers, body: JSON.stringify({ days: newDays })
+            });
+        } else {
+            const cur = new Date(k.expires_at).getTime();
+            const base = deltaDays > 0 ? Math.max(Date.now(), cur) : cur;
+            const newExp = new Date(base + deltaDays * 86400000).toISOString();
+            await fetch(`${SUPABASE_URL}/rest/v1/license_keys?key_code=eq.${code}`, {
+                method: "PATCH", headers, body: JSON.stringify({ expires_at: newExp })
+            });
+        }
+        loadKeys();
     }
 
     async function resetDevice(code) {
@@ -192,5 +216,3 @@
 </script>
 </body>
 </html>
-
-
