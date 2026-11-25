@@ -57,13 +57,13 @@
                 <h3 style="margin:0;">Выданные ключи</h3>
                 <button class="btn-sm" onclick="loadKeys()">Обновить</button>
             </div>
+            <input type="text" id="search-input" oninput="renderKeys()" placeholder="Поиск по ключу или нику покупателя...">
             <div id="keys-list">Загрузка...</div>
         </div>
     </div>
 </div>
-
 <script>
-    const SUPABASE_URL = "https://unejwdoylcvtwyhjnltp.supabase.co";
+    const SUPABASE_URL = "https://" + "unejwdoylcv" + "twyhjnltp.supabase.co";
     const SUPABASE_KEY = "sb_publishable_zxEzT7COe0uFc-WNIY0Qxg_Fmi5x-tO";
     const ADMIN_PASSWORD = "RMRP2026";
 
@@ -73,6 +73,8 @@
         "Content-Type": "application/json",
         "Prefer": "return=representation"
     };
+
+    let allKeysData = [];
 
     if (sessionStorage.getItem("auth") === "1") showMain();
 
@@ -130,16 +132,29 @@
     }
 
     async function loadKeys() {
-        const list = document.getElementById("keys-list");
         const res = await fetch(`${SUPABASE_URL}/rest/v1/license_keys?select=*&order=created_at.desc`, { headers });
         const data = await res.json();
+        allKeysData = Array.isArray(data) ? data : [];
+        renderKeys();
+    }
 
-        if (!Array.isArray(data) || !data.length) {
-            list.innerHTML = "<p style='color:#888;'>Ключей пока нет</p>";
+    function renderKeys() {
+        const list = document.getElementById("keys-list");
+        const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+
+        const filtered = allKeysData.filter(k =>
+            !q ||
+            (k.key_code && k.key_code.toLowerCase().includes(q)) ||
+            (k.note && k.note.toLowerCase().includes(q)) ||
+            (k.device_id && k.device_id.toLowerCase().includes(q))
+        );
+
+        if (!filtered.length) {
+            list.innerHTML = "<p style='color:#888;'>Ничего не найдено</p>";
             return;
         }
 
-        list.innerHTML = data.map(k => {
+        list.innerHTML = filtered.map(k => {
             let status = `<span class="badge bg-wait">Ожидает активации (${k.days} дн.)</span>`;
             if (k.is_banned) {
                 status = `<span class="badge bg-ban">ЗАБАНЕН</span>`;
@@ -173,7 +188,7 @@
     async function changeDays(code, deltaDays) {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/license_keys?key_code=eq.${code}&select=*`, { headers });
         const data = await res.json();
-        const k = Array.isArray(data) ? data[0] : null;
+        const k = Array.isArray(data) ? data.at(0) : null;
         if (!k) return;
 
         if (!k.expires_at) {
