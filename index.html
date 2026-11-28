@@ -26,11 +26,9 @@ button { padding: 10px 14px; border-radius: 9px; border: none; font-weight: bold
 <body>
 <div class="wrap">
     <div id="auth-box" class="card">
-        <h2>Вход в админ-панель</h2>
-        <label>Пароль администратора</label>
-        <input type="password" id="adm-pass" placeholder="Введите пароль..." onkeydown="if(event.key==='Enter') loginAdmin()">
-        <label>GitHub Token (ghp_... с правом repo)</label>
-        <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+        <h2>Вход в панель управления</h2>
+        <label>Секретный GitHub Token (ghp_... с правом repo)</label>
+        <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" onkeydown="if(event.key==='Enter') loginAdmin()">
         <button class="btn-blue" onclick="loginAdmin()">Войти и загрузить ключи</button>
     </div>
 
@@ -38,7 +36,10 @@ button { padding: 10px 14px; border-radius: 9px; border: none; font-weight: bold
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                 <h2 style="margin:0;">Генератор ключей</h2>
-                <button class="btn-gray" onclick="loadKeys()">↻ Обновить</button>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn-gray" onclick="loadKeys()">↻ Обновить</button>
+                    <button class="btn-gray" onclick="logoutAdmin()">Выйти</button>
+                </div>
             </div>
             <div class="row">
                 <div>
@@ -76,9 +77,7 @@ button { padding: 10px 14px; border-radius: 9px; border: none; font-weight: bold
         </div>
     </div>
 </div>
-
 <script>
-const ADMIN_PASS = "RMRP2026";
 const GH_OWNER = "mkochnev13-dev";
 const GH_REPO = "rmrp-app-";
 const GH_FILE = "keys.json";
@@ -87,8 +86,11 @@ let keysData = [], fileSha = "";
 
 window.onload = () => {
     const savedTok = localStorage.getItem("rmrp_gh_token");
-    if (savedTok) document.getElementById("gh-token").value = savedTok;
     genRandomCode();
+    if (savedTok) {
+        document.getElementById("gh-token").value = savedTok;
+        loginAdmin();
+    }
 };
 
 function genRandomCode() {
@@ -97,10 +99,13 @@ function genRandomCode() {
     document.getElementById("new-code").value = "RMRP-" + part() + "-" + part();
 }
 
+function logoutAdmin() {
+    localStorage.removeItem("rmrp_gh_token");
+    location.reload();
+}
+
 async function loginAdmin() {
-    const pass = document.getElementById("adm-pass").value;
     const tok = document.getElementById("gh-token").value.trim().replace(/[^\x20-\x7E]/g, "");
-    if (pass !== ADMIN_PASS) return alert("Неверный пароль!");
     if (!tok) return alert("Введите корректный GitHub Token!");
     localStorage.setItem("rmrp_gh_token", tok);
     document.getElementById("auth-box").style.display = "none";
@@ -116,7 +121,7 @@ async function loadKeys() {
         const res = await fetch(`https://github.com{GH_OWNER}/${GH_REPO}/contents/${GH_FILE}?ref=main&t=${Date.now()}`, {
             headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" }
         });
-        if (!res.ok) throw new Error("Ошибка GitHub API: " + res.status);
+        if (!res.ok) throw new Error("Неверный токен или ошибка GitHub API: " + res.status);
         const json = await res.json();
         fileSha = json.sha;
         const decoded = decodeURIComponent(escape(atob(json.content.replace(/\n/g, ""))));
@@ -138,7 +143,6 @@ async function saveKeysToGithub(commitMsg) {
     fileSha = data.content.sha;
     renderKeys();
 }
-
 async function createKey() {
     const code = document.getElementById("new-code").value.trim().toUpperCase();
     const days = parseInt(document.getElementById("new-days").value) || 30;
@@ -199,3 +203,6 @@ function renderKeys() {
         </div>`;
     }).join("");
 }
+</script>
+</body>
+</html>
