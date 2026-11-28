@@ -31,7 +31,6 @@ button { padding: 10px 14px; border-radius: 9px; border: none; font-weight: bold
         <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" onkeydown="if(event.key==='Enter') loginAdmin()">
         <button class="btn-blue" onclick="loginAdmin()">Войти и загрузить ключи</button>
     </div>
-
     <div id="panel-box" style="display:none;">
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -49,7 +48,7 @@ button { padding: 10px 14px; border-radius: 9px; border: none; font-weight: bold
                 <div>
                     <label>Срок (дней)</label>
                     <select id="new-days">
-                        <option value="1">1 день (Тест)</option>
+                        <option value="3">3 дня (Пробный)</option>
                         <option value="7">7 дней</option>
                         <option value="14">14 дней</option>
                         <option value="30" selected>30 дней</option>
@@ -118,7 +117,8 @@ async function loadKeys() {
     const listEl = document.getElementById("keys-list");
     listEl.innerText = "Загрузка из GitHub...";
     try {
-        const res = await fetch(`https://github.com{GH_OWNER}/${GH_REPO}/contents/${GH_FILE}?ref=main&t=${Date.now()}`, {
+        const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now();
+        const res = await fetch(apiUrl, {
             headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" }
         });
         if (!res.ok) throw new Error("Неверный токен или ошибка GitHub API: " + res.status);
@@ -133,7 +133,8 @@ async function loadKeys() {
 async function saveKeysToGithub(commitMsg) {
     const tok = localStorage.getItem("rmrp_gh_token");
     const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(keysData, null, 2))));
-    const res = await fetch(`https://github.com{GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`, {
+    const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE;
+    const res = await fetch(apiUrl, {
         method: "PUT",
         headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
         body: JSON.stringify({ message: commitMsg, content: contentB64, sha: fileSha })
@@ -189,18 +190,18 @@ function renderKeys() {
         const statusBadge = k.is_banned
             ? '<span class="badge" style="background:#dc2626; color:#fff;">БАН</span>'
             : '<span class="badge" style="background:#059669; color:#fff;">АКТИВЕН (' + (k.days || 30) + ' дн.)</span>';
-        return `<div class="key-item">
-            <div>
-                <div style="font-weight:bold; font-size:15px; color:#f8fafc; margin-bottom:4px;">${k.key_code} ${statusBadge}</div>
-                <div style="font-size:12px; color:#94a3b8;">HWID: ${k.device_id || "не привязан"} • Лимит: ${k.requests_limit || 50}/день</div>
-            </div>
-            <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                <button class="btn-gray" onclick="copyCode('${k.key_code}', this)">Копировать</button>
-                <button class="btn-gray" onclick="resetDevice(${k._idx})" title="Отвязать устройство">Сброс HWID</button>
-                <button class="${k.is_banned ? 'btn-green' : 'btn-red'}" onclick="toggleBan(${k._idx})">${k.is_banned ? 'Разбан' : 'Бан'}</button>
-                <button class="btn-gray" onclick="deleteKey(${k._idx})">✕</button>
-            </div>
-        </div>`;
+        return '<div class="key-item">' +
+            '<div>' +
+                '<div style="font-weight:bold; font-size:15px; color:#f8fafc; margin-bottom:4px;">' + k.key_code + ' ' + statusBadge + '</div>' +
+                '<div style="font-size:12px; color:#94a3b8;">HWID: ' + (k.device_id || "не привязан") + ' • Лимит: ' + (k.requests_limit || 50) + '/день</div>' +
+            '</div>' +
+            '<div style="display:flex; gap:5px; flex-wrap:wrap;">' +
+                '<button class="btn-gray" onclick="copyCode(\'' + k.key_code + '\', this)">Копировать</button>' +
+                '<button class="btn-gray" onclick="resetDevice(' + k._idx + ')" title="Отвязать устройство">Сброс HWID</button>' +
+                '<button class="' + (k.is_banned ? 'btn-green' : 'btn-red') + '" onclick="toggleBan(' + k._idx + ')">' + (k.is_banned ? 'Разбан' : 'Бан') + '</button>' +
+                '<button class="btn-gray" onclick="deleteKey(' + k._idx + ')">✕</button>' +
+            '</div>' +
+        '</div>';
     }).join("");
 }
 </script>
