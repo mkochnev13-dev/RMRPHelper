@@ -99,9 +99,9 @@ function genRandomCode() {
 
 async function loginAdmin() {
     const pass = document.getElementById("adm-pass").value;
-    const tok = document.getElementById("gh-token").value.trim();
+    const tok = document.getElementById("gh-token").value.trim().replace(/[^\x20-\x7E]/g, "");
     if (pass !== ADMIN_PASS) return alert("Неверный пароль!");
-    if (!tok) return alert("Введите GitHub Token!");
+    if (!tok) return alert("Введите корректный GitHub Token!");
     localStorage.setItem("rmrp_gh_token", tok);
     document.getElementById("auth-box").style.display = "none";
     document.getElementById("panel-box").style.display = "block";
@@ -167,8 +167,8 @@ async function resetDevice(idx) {
 
 async function deleteKey(idx) {
     if (!confirm("Удалить ключ " + keysData[idx].key_code + "?")) return;
-    const removed = keysData.splice(idx, 1)[0];
-    await saveKeysToGithub("Delete key " + removed.key_code);
+    const removed = keysData.splice(idx, 1);
+    await saveKeysToGithub("Delete key " + removed[0].key_code);
 }
 
 function copyCode(code, btn) {
@@ -199,6 +199,3 @@ function renderKeys() {
         </div>`;
     }).join("");
 }
-</script>
-</body>
-</html>
