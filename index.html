@@ -110,8 +110,7 @@ async function loadKeys() {
     const listEl = document.getElementById("keys-list");
     listEl.innerText = "Загрузка из GitHub...";
     try {
-        const url = ["https:/", "://github.com", "repos", GH_OWNER, GH_REPO, "contents", GH_FILE].join("/") + "?ref=main&t=" + Date.now();
-        const res = await fetch(url, { headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" } });
+        const res = await fetch("https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now(), { headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" } });
         if (!res.ok) throw new Error("Ошибка GitHub: " + res.status);
         const json = await res.json();
         fileSha = json.sha;
@@ -122,7 +121,7 @@ async function loadKeys() {
 
 async function saveKeysToGithub(msg) {
     const tok = localStorage.getItem("rmrp_gh_token");
-    const url = ["https:/", "://github.com", "repos", GH_OWNER, GH_REPO, "contents", GH_FILE].join("/");
+    const res = await fetch("https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE, {
     const res = await fetch(url, {
         method: "PUT",
         headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
