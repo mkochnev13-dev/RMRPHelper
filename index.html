@@ -85,7 +85,10 @@ let keysData = [], fileSha = "";
 window.onload = () => {
     const savedTok = localStorage.getItem("rmrp_gh_token");
     genRandomCode();
-    if (savedTok) { document.getElementById("gh-token").value = savedTok; loginAdmin(); }
+    if (savedTok) {
+        document.getElementById("gh-token").value = savedTok;
+        loginAdmin();
+    }
 };
 
 function genRandomCode() {
@@ -94,7 +97,10 @@ function genRandomCode() {
     document.getElementById("new-code").value = "RMRP-" + part() + "-" + part();
 }
 
-function logoutAdmin() { localStorage.removeItem("rmrp_gh_token"); location.reload(); }
+function logoutAdmin() {
+    localStorage.removeItem("rmrp_gh_token");
+    location.reload();
+}
 
 async function loginAdmin() {
     const tok = document.getElementById("gh-token").value.trim().replace(/[^\x20-\x7E]/g, "");
@@ -110,25 +116,39 @@ async function loadKeys() {
     const listEl = document.getElementById("keys-list");
     listEl.innerText = "Загрузка из GitHub...";
     try {
-        const res = await fetch("https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now(), { headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" } });
+        const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now();
+        const res = await fetch(apiUrl, {
+            headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" }
+        });
         if (!res.ok) throw new Error("Ошибка GitHub: " + res.status);
         const json = await res.json();
         fileSha = json.sha;
         keysData = JSON.parse(decodeURIComponent(escape(atob(json.content.replace(/\n/g, "")))));
         renderKeys();
-    } catch (e) { listEl.innerText = "Ошибка: " + e.message; }
+    } catch (e) {
+        listEl.innerText = "Ошибка: " + e.message;
+    }
 }
 
 async function saveKeysToGithub(msg) {
     const tok = localStorage.getItem("rmrp_gh_token");
-    const res = await fetch("https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE, {
-    const res = await fetch(url, {
+    const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE;
+    const res = await fetch(apiUrl, {
         method: "PUT",
-        headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({ message: msg, content: btoa(unescape(encodeURIComponent(JSON.stringify(keysData, null, 2)))), sha: fileSha })
+        headers: {
+            "Authorization": "Bearer " + tok,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            message: msg,
+            content: btoa(unescape(encodeURIComponent(JSON.stringify(keysData, null, 2)))),
+            sha: fileSha
+        })
     });
     if (!res.ok) throw new Error("Ошибка сохранения: " + res.status);
-    fileSha = (await res.json()).content.sha;
+    const data = await res.json();
+    fileSha = data.content.sha;
     renderKeys();
 }
 
@@ -137,30 +157,61 @@ async function createKey() {
     const days = parseInt(document.getElementById("new-days").value) || 30;
     const limit = parseInt(document.getElementById("new-limit").value) || 50;
     if (!code) return alert("Введите ключ!");
-    if (keysData.some(k => k.key_code === code)) return alert("Уже есть!");
+    if (keysData.some(k => k.key_code === code)) return alert("Такой ключ уже есть!");
     keysData.unshift({ key_code: code, device_id: null, days: days, expires_at: null, is_banned: false, requests_limit: limit });
     try {
         await saveKeysToGithub("Add " + code);
         navigator.clipboard.writeText(code).catch(() => {});
         alert("Ключ " + code + " создан и скопирован!");
         genRandomCode();
-    } catch (e) { alert(e.message); }
+    } catch (e) {
+        alert(e.message);
+    }
 }
 
-async function toggleBan(i) { keysData[i].is_banned = !keysData[i].is_banned; await saveKeysToGithub("Ban " + keysData[i].key_code); }
-async function resetDevice(i) { keysData[i].device_id = null; await saveKeysToGithub("Reset " + keysData[i].key_code); }
-async function deleteKey(i) { if (confirm("Удалить?")) { const r = keysData.splice(i, 1); await saveKeysToGithub("Del " + r[0].key_code); } }
-function copyCode(c, b) { navigator.clipboard.writeText(c); b.innerText = "✓"; setTimeout(() => b.innerText = "Копировать", 1000); }
+async function toggleBan(i) {
+    keysData[i].is_banned = !keysData[i].is_banned;
+    await saveKeysToGithub("Ban " + keysData[i].key_code);
+}
+
+async function resetDevice(i) {
+    keysData[i].device_id = null;
+    await saveKeysToGithub("Reset " + keysData[i].key_code);
+}
+
+async function deleteKey(i) {
+    if (confirm("Удалить ключ?")) {
+        const r = keysData.splice(i, 1);
+        await saveKeysToGithub("Del " + r[0].key_code);
+    }
+}
+
+function copyCode(c, b) {
+    navigator.clipboard.writeText(c);
+    b.innerText = "✓";
+    setTimeout(() => b.innerText = "Копировать", 1000);
+}
 
 function renderKeys() {
     const q = document.getElementById("search-key").value.trim().toLowerCase();
     const list = keysData.map((k, i) => ({...k, _i: i})).filter(k => !q || (k.key_code || "").toLowerCase().includes(q) || (k.device_id || "").toLowerCase().includes(q));
     document.getElementById("keys-count").innerText = list.length;
     document.getElementById("keys-list").innerHTML = list.map(k => {
-        const badge = k.is_banned ? '<span class="badge" style="background:#dc2626;color:#fff;">БАН</span>' : '<span class="badge" style="background:#059669;color:#fff;">' + (k.days || 30) + ' дн.</span>';
-        return '<div class="key-item"><div><div style="font-weight:bold;font-size:15px;color:#f8fafc;margin-bottom:4px;">' + k.key_code + ' ' + badge + '</div><div style="font-size:12px;color:#94a3b8;">HWID: ' + (k.device_id || "нет") + ' • Лимит: ' + (k.requests_limit || 50) + '</div></div><div style="display:flex;gap:5px;"><button class="btn-gray" onclick="copyCode(\'' + k.key_code + '\',this)">Копировать</button><button class="btn-gray" onclick="resetDevice(' + k._i + ')">Сброс</button><button class="' + (k.is_banned ? 'btn-green' : 'btn-red') + '" onclick="toggleBan(' + k._i + ')">' + (k.is_banned ? 'Разбан' : 'Бан') + '</button><button class="btn-gray" onclick="deleteKey(' + k._i + ')">✕</button></div></div>';
+        const badge = k.is_banned
+            ? '<span class="badge" style="background:#dc2626;color:#fff;">БАН</span>'
+            : '<span class="badge" style="background:#059669;color:#fff;">' + (k.days || 30) + ' дн.</span>';
+        return '<div class="key-item">' +
+            '<div><div style="font-weight:bold;font-size:15px;color:#f8fafc;margin-bottom:4px;">' + k.key_code + ' ' + badge + '</div>' +
+            '<div style="font-size:12px;color:#94a3b8;">HWID: ' + (k.device_id || "нет") + ' • Лимит: ' + (k.requests_limit || 50) + '</div></div>' +
+            '<div style="display:flex;gap:5px;">' +
+            '<button class="btn-gray" onclick="copyCode(\'' + k.key_code + '\',this)">Копировать</button>' +
+            '<button class="btn-gray" onclick="resetDevice(' + k._i + ')">Сброс</button>' +
+            '<button class="' + (k.is_banned ? 'btn-green' : 'btn-red') + '" onclick="toggleBan(' + k._i + ')">' + (k.is_banned ? 'Разбан' : 'Бан') + '</button>' +
+            '<button class="btn-gray" onclick="deleteKey(' + k._i + ')">✕</button>' +
+            '</div></div>';
     }).join("");
 }
 </script>
 </body>
 </html>
+
