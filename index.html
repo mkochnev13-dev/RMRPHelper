@@ -116,7 +116,7 @@ async function loadKeys() {
     const listEl = document.getElementById("keys-list");
     listEl.innerText = "Загрузка из GitHub...";
     try {
-        const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now();
+        const apiUrl = "https://" + "api." + "://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE + "?ref=main&t=" + Date.now();
         const res = await fetch(apiUrl, {
             headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" }
         });
@@ -132,7 +132,7 @@ async function loadKeys() {
 
 async function saveKeysToGithub(msg) {
     const tok = localStorage.getItem("rmrp_gh_token");
-    const apiUrl = "https://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE;
+    const apiUrl = "https://" + "api." + "://github.com" + GH_OWNER + "/" + GH_REPO + "/contents/" + GH_FILE;
     const res = await fetch(apiUrl, {
         method: "PUT",
         headers: {
