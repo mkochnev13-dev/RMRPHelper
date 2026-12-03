@@ -185,6 +185,17 @@ async function deleteKey(i) {
         await saveKeysToGithub("Del " + r[0].key_code);
     }
 }
+async function changeDays(i, delta) {
+    const curDays = parseInt(keysData[i].days) || 30;
+    const newDays = Math.max(1, curDays + delta);
+    keysData[i].days = newDays;
+    if (keysData[i].expires_at) {
+        const exp = new Date(keysData[i].expires_at);
+        exp.setDate(exp.getDate() + delta);
+        keysData[i].expires_at = exp.toISOString();
+    }
+    await saveKeysToGithub((delta > 0 ? "+" : "") + delta + "d " + keysData[i].key_code);
+}
 
 function copyCode(c, b) {
     navigator.clipboard.writeText(c);
@@ -204,6 +215,8 @@ function renderKeys() {
             '<div><div style="font-weight:bold;font-size:15px;color:#f8fafc;margin-bottom:4px;">' + k.key_code + ' ' + badge + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">HWID: ' + (k.device_id || "нет") + ' • Лимит: ' + (k.requests_limit || 50) + '</div></div>' +
             '<div style="display:flex;gap:5px;">' +
+            '<button class="btn-gray" onclick="changeDays(' + k._i + ', -1)" title="Уменьшить на 1 день">-1 д.</button>' +
+            '<button class="btn-gray" onclick="changeDays(' + k._i + ', 1)" title="Продлить на 1 день">+1 д.</button>' +
             '<button class="btn-gray" onclick="copyCode(\'' + k.key_code + '\',this)">Копировать</button>' +
             '<button class="btn-gray" onclick="resetDevice(' + k._i + ')">Сброс</button>' +
             '<button class="' + (k.is_banned ? 'btn-green' : 'btn-red') + '" onclick="toggleBan(' + k._i + ')">' + (k.is_banned ? 'Разбан' : 'Бан') + '</button>' +
